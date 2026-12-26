@@ -1,6 +1,6 @@
 # `digital-twin-ai-frontend`
 
-Frontend for TwinAI — a React + TypeScript application that guides users through onboarding, authentication, verification, profile creation, and personalized AI conversations powered by their Digital Twin profile.
+Frontend for TwinAI, a React + TypeScript application with authentication, email verification, real-time AI conversations, and chat history.
 
 ---
 
@@ -29,11 +29,7 @@ Frontend for TwinAI — a React + TypeScript application that guides users throu
 
 ## 1. Project Overview
 
-`digital-twin-ai-frontend` is a React + TypeScript single-page application for the TwinAI product. It provides the complete user-facing journey: onboarding, authentication, email verification, digital twin profile creation, personalized AI chat, chat history management, profile updates, and account settings.
-
-The main problem this frontend solves is usability for a multi-step AI personalization workflow. Instead of exposing users to backend complexity, the UI guides them through a clear path from account creation to a profile-aware conversational assistant.
-
-From a user experience perspective, the “Digital Twin AI” concept is implemented as a stateful product flow: users define themselves through a structured profile builder, review their generated twin summary, and then chat in a dedicated workspace where responses are streamed in real time over WebSocket.
+`digital-twin-ai-frontend` is a React + TypeScript single-page application for TwinAI. Users sign in or register, verify their email if needed, and access the chat workspace directly. Responses are streamed in real time over WebSocket, with conversation history and account settings available from the sidebar.
 
 This frontend also works well as an interview-ready product demo because it showcases production-style routing, guarded access flows, context-driven state, API service layering, and real-time interaction patterns.
 
@@ -61,10 +57,6 @@ This frontend also works well as an interview-ready product demo because it show
 ![Email Verification](docs/screenshots/email-verification.png)
 *OTP verification UI with resend timer.*
 
-### Digital Twin Profile Builder
-![Profile Builder](docs/screenshots/profile-builder.png)
-*Step-based questionnaire for twin profile generation.*
-
 ### Chat Workspace (Empty State)
 ![Chat Home](docs/screenshots/chat-home.png)
 *Prompt suggestions, recent chats, and message composer.*
@@ -76,10 +68,6 @@ This frontend also works well as an interview-ready product demo because it show
 ### Chat History
 ![Chat History](docs/screenshots/chat-history.png)
 *Searchable conversation list with delete action.*
-
-### Edit Profile
-![Edit Profile](docs/screenshots/edit-profile.png)
-*Editable questionnaire answers with regenerate action.*
 
 ### Settings (Optional)
 ![Settings](docs/screenshots/settings.png)
@@ -94,14 +82,10 @@ This frontend also works well as an interview-ready product demo because it show
 - Email verification flow and forgot-password OTP flow
 - Password reset UX for both authenticated and forgot-password users
 - Protected route system for authenticated and verified users
-- Profile completion gating before chat workspace access
-- Multi-step digital twin profile builder with question-type aware inputs
-- Profile summary review screen before chat usage
 - Real-time twin chat via STOMP/SockJS WebSocket stream
 - Incremental streaming message rendering (`DELTA` / `DONE` events)
 - Chat session support with dynamic `/chat/:sessionId` routing
 - Conversation history with search, pagination-backed loading, and deletion
-- Edit profile flow with change detection and profile regeneration
 - Settings screen with account info, password change, and delete account action
 - Speech-to-text input support using the browser Web Speech API
 - Shared layout with recent chats panel and user menu
@@ -115,7 +99,7 @@ This frontend also works well as an interview-ready product demo because it show
 - TypeScript
 - React Router (`react-router-dom`)
 - Axios (HTTP client + interceptor)
-- Context API (Auth, Twin state, WebSocket session)
+- Context API (Auth, WebSocket session)
 - STOMP over SockJS (`@stomp/stompjs`, `sockjs-client`)
 - Tailwind CSS
 - Lucide React (icons)
@@ -133,12 +117,9 @@ This frontend also works well as an interview-ready product demo because it show
 1. User lands on `/` and clicks **Start Chatting**.
 2. If unauthenticated, user goes to `/auth` for login or registration.
 3. Unverified users are routed to verification request / OTP flow (`/user/email`, `/account/verify`).
-4. After verification, private routes open and the app checks for an existing profile summary.
-5. If no profile exists, user is guided to `/generate-profile` (step-by-step questionnaire).
-6. User reviews the generated summary on `/profile-summary`.
-7. User enters the chat workspace (`/chat` or `/chat/:sessionId`) and interacts with TwinAI.
-8. User can browse or delete conversations in `/history`.
-9. User can update their profile in `/profile-edit` and manage the account in `/settings`.
+4. Verified users enter the chat workspace (`/chat` or `/chat/:sessionId`) directly.
+5. User can browse or delete conversations in `/history`.
+6. User can manage the account in `/settings`.
 
 ---
 
@@ -146,11 +127,11 @@ This frontend also works well as an interview-ready product demo because it show
 
 The app uses feature-oriented pages, reusable UI components, context-based state, and service modules for API/WebSocket integration.
 
-- **Pages**: product screens under `src/pages`
+- **Pages**: product screens under `src/app` and `src/features`
 - **Components**: shared building blocks such as layout, loaders, and reusable UI
 - **Routes**: centralized route map in `App.tsx`
-- **Context**: global auth, twin, and websocket providers
-- **API Layer**: domain-specific modules under `src/api`
+- **Context**: global auth and websocket providers
+- **API Layer**: domain-specific modules under `src/features`, with shared HTTP and cache infrastructure under `src/shared/api`
 - **Chat Hooks/Services**: streaming behavior split into reusable hooks, services, and types
 - **Utils**: token decode and API error normalization helpers
 
@@ -159,7 +140,7 @@ flowchart LR
   App["App.tsx Routes"] --> Guard["PrivateRoute"]
   App --> Public["Public Pages"]
   Guard --> Private["Private Pages (Layout)"]
-  Private --> Ctx["Auth / Twin / WebSocket Context"]
+  Private --> Ctx["Auth / WebSocket Context"]
   Private --> Api["API Modules (axios + domain services)"]
   Private --> Ws["TwinSocket STOMP / SockJS"]
   Api --> Backend["Backend REST APIs"]
@@ -172,40 +153,39 @@ flowchart LR
 
 ### Core App
 
-- `src/App.tsx` — route definitions, lazy loading, and suspense fallback
-- `src/routes/PrivateRoute.tsx` — guard for authenticated and verified users
-- `src/context/GlobalContextProvider.tsx` — provider composition order (`AuthProvider` → `WebSocketProvider` → `TwinProvider`)
+- `src/app/App.tsx` — route definitions, lazy loading, and suspense fallback
+- `src/app/PrivateRoute.tsx` — guard for authenticated and verified users
+- `src/app/GlobalContextProvider.tsx` — provider composition order (`AuthProvider` → `WebSocketProvider`)
 
 ### State Contexts
 
-- `src/context/AuthContext.tsx` — token bootstrap, user session state, logout
-- `src/context/TwinContext.tsx` — profile answers and profile summary state
-- `src/context/WebSocketContext.tsx` — singleton socket lifecycle, connection readiness, and event subscription fan-out
+- `src/features/auth/AuthContext.tsx` — token bootstrap, user session state, logout
+- `src/shared/websocket/WebSocketContext.tsx` — socket lifecycle, connection readiness, and event subscription fan-out
 
 ### API Services
 
-- `src/api/axios.ts` — base axios client and JWT header interceptor
-- `src/api/authApi.ts` — auth, account verification, and account deletion endpoints
-- `src/api/passwordResetApi.ts` — forgot-password OTP and reset flows
-- `src/api/profileApi.ts` — profile questions, profile creation/update, and summary retrieval
-- `src/api/chatApi.ts` — session list, message history, and session deletion
+- `src/shared/api/axios.ts` — base axios client and JWT header interceptor
+- `src/shared/api/privateCache.ts` — authentication-session-scoped private cache
+- `src/features/auth/api/authApi.ts` — auth, account verification, and account deletion endpoints
+- `src/features/auth/api/passwordResetApi.ts` — forgot-password OTP and reset flows
+- `src/features/chat/chatApi.ts` — session list, message history, and session deletion
 
 ### Main Screens
 
-- `src/pages/Home.tsx`
-- `src/pages/auth/*`
-- `src/pages/profile/*`
-- `src/pages/chat/*`
-- `src/pages/History.tsx`
-- `src/pages/Settings.tsx`
+- `src/app/HomePage.tsx`
+- `src/features/auth/pages/*`
+- `src/features/chat/pages/*`
+- `src/features/account/SettingsPage.tsx`
 
 ### Chat Submodules
 
-- `src/pages/chat/services/TwinSocket.ts` — STOMP client wiring
-- `src/pages/chat/hooks/useMessageHandler.ts` — stream event handling
-- `src/pages/chat/hooks/UseSpeechRecognition.ts` — browser speech-to-text integration
-- `src/pages/chat/types/TwinTypes.ts` — shared websocket event/request types
-- `src/pages/chat/utils/messageUtils.ts` — optimistic message helpers and token utilities
+- `src/shared/websocket/twinSocket.ts` — STOMP client wiring
+- `src/features/chat/hooks/useMessageHandler.ts` — stream event handling
+- `src/features/chat/hooks/useSpeechRecognition.ts` — browser speech-to-text integration
+- `src/shared/websocket/types.ts` — shared websocket event/request types
+- `src/features/chat/types.ts` — conversation and chat session types
+- `src/features/chat/messageUtils.ts` — optimistic message helpers
+- `src/features/auth/jwtUtils.ts` — token utilities
 
 ---
 
@@ -221,12 +201,9 @@ flowchart LR
 
 ### Private Routes
 
-- `/generate-profile`
-- `/profile-summary`
 - `/chat`
 - `/chat/:sessionId`
 - `/history`
-- `/profile-edit`
 - `/settings`
 
 ### Access Rules
@@ -234,7 +211,7 @@ flowchart LR
 - `PrivateRoute` checks:
   - user exists (authentication required)
   - user is verified (verification required)
-- `Layout` performs the profile-summary check and redirects to `/generate-profile` if profile data is missing
+- Verified users can access the chat workspace directly.
 
 ---
 
@@ -245,8 +222,6 @@ This app uses **React Context + local component state**.
 - `AuthContext`
   - stores `user` parsed from JWT
   - controls logout and session reset
-- `TwinContext`
-  - stores profile answers and generated summary for profile/chat flows
 - `WebSocketContext`
   - maintains one shared socket instance per logged-in user
   - exposes `isConnected`, `sendChat`, and `subscribe`
@@ -279,13 +254,6 @@ The frontend talks to the backend through domain service modules.
 - `resetForgottenPassword`
 - `resetAuthenticatedUserPassword`
 
-### Profile
-
-- `getProfileQuestion`
-- `createProfileSummary`
-- `updateProfileSummary`
-- `getProfileSummary`
-
 ### Chat
 
 - `getAllChatSessions`
@@ -308,8 +276,7 @@ The frontend talks to the backend through domain service modules.
 ## 12. UI/UX Highlights
 
 - Cohesive dark-first visual identity with gradient accents
-- Clear onboarding from landing to verification to profile creation
-- Step-based profile form with progress bar and question-type-specific controls
+- Direct onboarding from landing and verification to chat
 - Chat-first workspace with suggested prompts for zero-state engagement
 - Streaming conversation rendering and markdown display for rich responses
 - Sidebar with recent sessions to improve chat continuity
@@ -416,7 +383,7 @@ This is a strong interview-facing frontend project because it demonstrates:
 
 - multi-step onboarding and gated access UX
 - authentication-aware route protection and session bootstrap
-- context-driven state modeling for auth, profile, and real-time messaging
+- context-driven state modeling for auth and real-time messaging
 - real-time AI chat integration over STOMP/SockJS
 - service-layer API design with reusable domain modules
 - practical UI states: loading, empty, error, optimistic update rollback
